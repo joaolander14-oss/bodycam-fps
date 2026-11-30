@@ -594,6 +594,7 @@
     if (G.running) {
       updatePlayer(dt); if (G.player.alive) updateTension(dt); for (let i = G.lg.length - 1; i >= 0; i--) { G.lg[i].a -= dt * 3.2; if (G.lg[i].a <= 0) G.lg.splice(i, 1); } if (G.net && BC.MP) BC.MP.tick(dt);
       for (const b of G.bots) b.update(dt);
+      for (const b of G.bots) { const mm = b.model; if (mm && mm.sync && mm.root.visible) { mm.sync(); mm._st = G.time; } }
       BC.Rockets.update(dt); BC.Modes.update(dt);
       BC.Gren.update(dt); G.shake = Math.max(0, (G.shake || 0) * Math.exp(-4.5 * dt)); G.blind = Math.max(0, (G.blind || 0) - dt);
       fx.update(dt, G.world);

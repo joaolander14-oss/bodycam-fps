@@ -130,6 +130,11 @@
     return (idMats[key] = new T.MeshLambertMaterial({ map: t, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
   }
   const idPlane = new T.PlaneGeometry(1, 1);
+  // placas de identificação (nome no peito, nº nas costas) para os soldados do kit 3D
+  BC.makeIdPatches = function (up, team, idName, V, P, fz, bz, y) {
+    const nm = new T.Mesh(idPlane, idMat(team, idName, 'name')); nm.scale.set(0.12, 0.03, 1); nm.position.set(-0.075, y(1.36), -fz - 0.004); nm.rotation.y = Math.PI; up.add(nm);
+    const bk = new T.Mesh(idPlane, idMat(team, idName, 'back')); bk.scale.set(0.2, 0.1, 1); bk.position.set(0, y(1.27), bz + 0.004); up.add(bk);
+  };
   BC.makeChar = function (team, gunId, agentIdx, idName) {
     const A = BC.AGENTS[(agentIdx || 0) % BC.AGENTS.length], mats = BC.teamMats(team), bg = BC.botGun(gunId), G = bg.G;
     const skinHex = SKINS[A.skin % SKINS.length], fk = [A.glasses, A.beard, A.paint, A.head === 'balaclava'].join();

@@ -60,3 +60,6 @@ CC BY 4.0: "Light Machine Gun" por Nightshade Game Studios — https://opengamea
 
 --- Posicionamento das miras ---
 Pontos de montagem das miras (models/sightmount.json) medidos com Blender 5.3 (raycast na superfície superior de cada modelo de arma).
+
+--- Soldados 3D (models/soldiers/soldier_kit.glb) ---
+Modelo base do soldado (corpo, cabeça, rig de 51 ossos) criado no Blender pelo autor do jogo (tools/soldados/build_soldier.py). As variações (capacete, NVG, boonie, boina, boné, gorro, balaclava, headset, óculos, coletes, mochilas, cartucheira) foram modeladas com tools/soldados/build_kit.py (Blender 5.3): blender -b -P build_kit.py -- saida.glb
