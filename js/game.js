@@ -147,8 +147,9 @@
       if (m > bd) { bd = m; best = s; }
     }
     P.x = best.x; P.z = best.z; P.y = w.heightAt(P.x, P.z); P.vx = P.vy = P.vz = 0; P.onGround = true;
-    P.hp = 100; P.alive = true; P.deadT = 0; P.yaw = 0; P.pitch = 0; P.rc.p = P.rc.y = 0; P.rl = null; P.swapT = 0; P.adsT = 0; P.crouch = 0; P.prone = 0; P.stn = 0; P.proneTog = false; P.eyeY = 1.4; P.fall = 0; P.thr = null; P.bld = 0; P.faintT = 0; P.drones = { recon: 1, bomber: 1, kamikaze: 2 }; P.kit = { band: 1, med: 1 }; P.heal = null; P.inVeh = null; P.gren = { frag: 2, flash: 1, smoke: 1 }; P.grSel = 'frag'; G.blind = 0;
+    P.hp = 100; P.alive = true; P.deadT = 0; P.yaw = 0; P.pitch = 0; P.rc.p = P.rc.y = 0; P.rl = null; P.swapT = 0; P.adsT = 0; P.crouch = 0; P.prone = 0; P.stn = 0; P.proneTog = false; P.eyeY = 1.4; P.fall = 0; P.thr = null; P.bld = 0; P.faintT = 0; P.drones = { recon: 1, bomber: 1, kamikaze: 2, mini: 2, heavy: 1, smoke: 2, medic: 2, supply: 2 }; P.kit = { band: 1, med: 1 }; P.heal = null; P.inVeh = null; P.gren = { frag: 2, flash: 1, smoke: 1 }; P.grSel = 'frag'; G.blind = 0;
     for (const wp of P.w) { wp.mag = wp.spec.mag; wp.reserve = wp.spec.reserve; }
+    if (BC.Abil) BC.Abil.onSpawn(P);
     selectWeapon(0, false); P.tension = 15; P.morale = 60; G.clearCracks(); if (!first) { G.glitch = 1.6; G.flashScreen = 0.1; }
     for (const t of w.crates) t.t = 0;
   }
@@ -217,7 +218,7 @@
     BC.UI.indicator(Math.atan2(fx_ - P.x, fz_ - P.z), dmg); BC.UI.lensBlood(Math.min(6, 2 + Math.round(dmg / 25)));
     if (hp <= 0) { P.hp = 0; aimTog = false; P.alive = false; P.deadT = 0; P.deaths++; P.fall = 0; G.glitch = 1.6; BC.Audio.death(); fx.pool(P.x, P.y, P.z, dmg); }
   };
-  G.stress = function (dmg) { const P = G.player; P.tension = Math.min(100, (P.tension || 0) + 12 + dmg * 0.22); P.morale = Math.max(0, (P.morale || 0) - 8 - dmg * 0.1); };
+  G.stress = function (dmg) { const P = G.player, sm = BC.Abil ? BC.Abil.stress(P) : 1; P.tension = Math.min(100, (P.tension || 0) + (12 + dmg * 0.22) * sm); P.morale = Math.max(0, (P.morale || 0) - (8 + dmg * 0.1) * sm); };
   G.lg = []; G.cracks = [];
   G.addCrack = function (x, y, r) { G.cracks.push({ x, y, r, a: 0.9, seed: (Math.random() * 1e6) | 0 }); if (G.cracks.length > 6) G.cracks.shift(); G.glitch = Math.max(G.glitch, 0.5); BC.UI.drawCracks(); };
   G.clearCracks = function () { G.cracks.length = 0; if (BC.UI.drawCracks) BC.UI.drawCracks(); };
@@ -234,9 +235,10 @@
   G.netRespawn = function () { if (G.player && !G.player.alive) spawnPlayer(false); };
   G.hurtPlayer = function (dmg, from, zone, wid) {
     const P = G.player; if (!P.alive || G.net === 'guest') return false;
+    if (BC.Abil) dmg *= BC.Abil.dmg(P);
     P.hp -= dmg; P.lastHurt = G.time; G.stress(dmg);
     const RG = G._reg; G._reg = null;
-    if (RG && P.hp > 0) { P.bld = (P.bld || 0) + RG.bleed * (RG.pw || 1); P.lastFrom = from; if (RG.faint && Math.random() < RG.faint && !(P.faintT > 0)) { P.faintT = RG.fmin + Math.random() * (RG.fmax - RG.fmin); P.fall = 0; aimTog = false; mouseL = false; } } BC.Audio.hurt(); G.glitch = Math.min(1, G.glitch + 0.35 + dmg / 80); P.hitFlash = 1;
+    if (RG && P.hp > 0) { P.bld = (P.bld || 0) + RG.bleed * (RG.pw || 1) * (BC.Abil ? BC.Abil.bleed(P) : 1); P.lastFrom = from; if (RG.faint && Math.random() < RG.faint && !(P.faintT > 0)) { P.faintT = RG.fmin + Math.random() * (RG.fmax - RG.fmin); P.fall = 0; aimTog = false; mouseL = false; } } BC.Audio.hurt(); G.glitch = Math.min(1, G.glitch + 0.35 + dmg / 80); P.hitFlash = 1;
     BC.UI.indicator(Math.atan2(from.x - P.x, from.z - P.z), dmg); BC.UI.lensBlood(Math.min(6, 2 + Math.round(dmg / 25)));
     if (P.hp <= 0) { P.hp = 0; aimTog = false; P.alive = false; P.deadT = 0; P.deaths++; P.fall = 0; G.glitch = 1.6; BC.Audio.death(); fx.pool(P.x, P.y, P.z, dmg); G.onKill(from, P, wid, zone === 'head'); return true; }
     return false;
@@ -282,7 +284,7 @@
     }
     // recuo (padrão fixo) — vira deslocamento que decai
     const pat = s.recoil[Math.min(P.shotIdx, s.recoil.length - 1)], k = 1 - 0.35 * P.adsT;
-    P.rc.p += BC.rad(pat[0] * k * (0.92 + G.rng() * 0.16)); P.rc.y += BC.rad(pat[1] * k + (G.rng() - 0.5) * 0.1);
+    const am = BC.Abil ? BC.Abil.recoil(P) : 1; P.rc.p += BC.rad(pat[0] * k * am * (0.92 + G.rng() * 0.16)); P.rc.y += BC.rad(pat[1] * k * am + (G.rng() - 0.5) * 0.1 * am);
     P.shotIdx++; P.bloomIdx++; P.lastShot = G.time; P.tension = Math.min(100, P.tension + 0.9); G.addLocalGlitch(0.5 + (G.rng() - 0.5) * 0.08, 0.46, 0.2);
     P.kick = Math.min(1.6, P.kick + 1); P.kickR += s.recoilKick * (1 - 0.4 * P.adsT);
     P.flashT = 0.05; if (s.sup) muzzleLight.intensity = 0; muzzleLight.position.set(o.x + b.f.x * 1.2, o.y + b.f.y * 1.2 - 0.1, o.z + b.f.z * 1.2); muzzleLight.intensity = s.sup ? 0 : 1.4;
@@ -309,7 +311,7 @@
     // moral baixa: recarga mais lenta e com pausas imprevisíveis (mãos que tremem / erram)
     const low = 1 - (P.morale === undefined ? 70 : P.morale) / 100;
     if (r.pause > 0) { r.pause -= dt; dt = 0; } else if (Math.random() < (low * low * 0.9 + 0.02 * low) * dt) { r.pause = 0.15 + Math.random() * 0.55 * (0.5 + low); dt = 0; }
-    r.t += dt / (1 + low * 0.9 + (P.tension || 0) / 100 * 0.25);
+    r.t += dt * (BC.Abil ? BC.Abil.reload(P) : 1) / (1 + low * 0.9 + (P.tension || 0) / 100 * 0.25);
     if (s.shellReload) {
       // um cartucho a cada 0.55 s (0.4 s de preparo no início)
       const lead = r.first ? 0.4 : 0, per = 0.55, k = (r.t - lead) / per;
@@ -358,7 +360,7 @@
     P.sprintT += ((wantSprint ? 1 : 0) - P.sprintT) * Math.min(1, 8 * dt);
     const sprinting = P.sprintT > 0.5;
     let speed = sprinting ? SPRINT : BC.lerp(WALK, CROUCH, P.crouch) * (1 - 0.5 * P.prone);
-    speed *= 1 - 0.4 * P.adsT; if (P.heal) speed *= 0.5;
+    speed *= 1 - 0.4 * P.adsT; if (P.heal) speed *= 0.5; if (BC.Abil) speed *= BC.Abil.speed(P);
     if (P.inWater) speed *= 0.6;
     const wxw = fx_ * Math.cos(P.yaw) + fz_ * Math.sin(P.yaw), wzw = -fx_ * Math.sin(P.yaw) + fz_ * Math.cos(P.yaw);
     if (keys.Space && P.stn > 0.3) { P.proneTog = false; keys.Space = false; }
@@ -461,7 +463,7 @@
     pitch += BC.clamp(-C.ax * 0.0006, -0.03, 0.03) * (1 - 0.7 * ads) + BC.clamp(C.slope * 0.05, -0.06, 0.06) + C.ky * 0.35 * (1 - ads);
     roll += BC.clamp(-C.lat * 0.0045 - C.yr * 0.003, -0.06, 0.06) * (1 - 0.6 * ads) + C.sSide * C.amp * 0.0025 * (1 - ads);
     _e.set(BC.clamp(pitch, -1.5, 1.5), yaw, roll, 'YXZ'); camera.quaternion.setFromEuler(_e);
-    if (G.drone && G.drone.alive) { const dd = G.drone; camera.fov = 100; camera.updateProjectionMatrix(); camera.position.set(dd.x, dd.y, dd.z); _e.set(dd.pitch, dd.yaw, dd.roll || 0, 'YXZ'); camera.quaternion.setFromEuler(_e); }
+    if (G.drone && G.drone.alive) BC.Drones.cam(camera, dt);
     // nascer/pôr do sol, sol segue o jogador (sombras)
     sun.position.set(P.x + sunDir.x * 90, P.y + sunDir.y * 90, P.z + sunDir.z * 90); sun.target.position.set(P.x, P.y, P.z); sun.target.updateMatrixWorld();
     sky.position.copy(camera.position);
@@ -492,6 +494,22 @@
     // atraso do mouse (sway)
     vmState.sx += (-vmState.sx) * Math.min(1, 7 * dt); vmState.sy += (-vmState.sy) * Math.min(1, 7 * dt);
     px += vmState.sx * 0.5 * (1 - ads * 0.7); py += vmState.sy * 0.5 * (1 - ads * 0.7); ry += vmState.sx * 1.2; rx += vmState.sy * 1.2;
+    // mola de inércia da arma (segunda ordem): giro rápido faz a arma pender e voltar com leve oscilação; salto/queda levantam e baixam
+    {
+      const VS = vmState, kk = 1 - 0.75 * ads, yr = BC.clamp(C.yr, -6, 6), dtc = Math.min(dt, 0.033);
+      VS.ox = VS.ox || 0; VS.ovx = VS.ovx || 0; VS.oy = VS.oy || 0; VS.ovy = VS.ovy || 0; VS.air = VS.air || 0; VS.pump = VS.pump || 0;
+      VS.ovx += (-yr * 0.9 - 95 * VS.ox - 11 * VS.ovx) * dtc; VS.ox += VS.ovx * dtc;
+      VS.ovy += ((-C.vy * 0.35) - 85 * VS.oy - 10 * VS.ovy) * dtc; VS.oy += VS.ovy * dtc;
+      const airT = P.onGround ? 0 : 1; VS.air += (airT - VS.air) * Math.min(1, 7 * dt);
+      px += VS.ox * 0.06 * kk; ry += VS.ox * 0.55 * kk; rz += VS.ox * 0.5 * kk; py += VS.oy * 0.05 * kk; rx += VS.oy * 0.32 * kk;
+      rx += -0.12 * VS.air * kk; py += 0.015 * VS.air * kk; pz += 0.02 * VS.air * kk;
+      // passada: a arma sobe e desce em contratempo com cada passo e balança de lado
+      const stp = Math.sin(ph * 2) * mv * kk; py += stp * 0.006; rx += -stp * 0.02; rz += Math.cos(ph) * 0.03 * mv * kk * (1 + sprint); px += Math.cos(ph) * 0.008 * mv * kk;
+      // sprint: a arma bombeia no ritmo da corrida
+      VS.pump += (sprint - VS.pump) * Math.min(1, 6 * dt); const sc = Math.sin(ph * 2) * VS.pump; pz += sc * 0.025; rx += sc * 0.07; ry += Math.cos(ph) * 0.06 * VS.pump;
+      // agachado/andando: arma mais colada; pé na água/terra não muda
+      if (P.crouch > 0.3) { py += 0.012 * P.crouch * kk; rx += -0.03 * P.crouch * kk; }
+    }
     // a mira acompanha a arma: o tiro sai pela linha de visada (alça-massa / ponto / luneta), que balança com o corpo
     {
       const aw = ads * ads * ads, tw = (1 + 0.6 * mv) * aw, t = G.time;
@@ -508,6 +526,14 @@
     if (P.swapT > 0) {
       let u; if (P.swapping && P.swapT > 0.5) u = 1 - BC.smooth(0.7, 0.5, P.swapT); else u = BC.VMA.easeOutBack(1 - P.swapT / 0.5);
       const low = 1 - u; py += -0.34 * low; rx += 0.95 * low; rz += 0.55 * low; ry += -0.45 * low; px += 0.1 * low; handY += -0.07 * low; handZ += 0.05 * low;
+      if (!(P.swapping && P.swapT > 0.5)) {
+        // saque: arma sobe girando, mão de apoio agarra o guarda-mão e o ferrolho/ferrolho é puxado ao final
+        const q = 1 - P.swapT / 0.5, flick = Math.sin(BC.clamp(q, 0, 1) * Math.PI);
+        rz += -0.18 * flick; ry += 0.14 * flick; pz += 0.04 * flick; handX += -0.04 * (1 - BC.smooth(0.2, 0.9, q)); handZ += 0.06 * (1 - BC.smooth(0.3, 1, q));
+        const rk = BC.smooth(0.55, 0.78, q) * (1 - BC.smooth(0.78, 0.97, q));
+        if (m.parts.charge) m.parts.charge.position.z = rk * 0.05; if (m.parts.slide) m.parts.slide.position.z = rk * 0.03;
+        rx += -0.05 * rk; pz += 0.02 * rk;
+      }
     }
     // arremesso de granada: arma abaixa, granada na mão direita faz o movimento de lançar
     for (const k in G.vmGren) G.vmGren[k].visible = false;
@@ -546,11 +572,12 @@
       if (e.code === 'KeyR' && P.alive) startReload();
       if (e.code === 'KeyB' && P.alive) { const w = P.w[P.cur]; if (w.spec.auto) { w.mode = w.mode === 'auto' ? 'semi' : 'auto'; BC.Audio.click(0.4); BC.UI.weaponChanged(); } }
       if (e.code === 'Digit1' || e.code === 'Digit2') G.selectWeapon(+e.code.slice(5) - 1);
+      if (e.code === 'KeyY' && P.alive && BC.Abil) BC.Abil.use();
       if (e.code === 'KeyQ' && P.alive) G.selectWeapon((P.cur + 1) % P.w.length);
       if (e.code === 'KeyF' && P.alive) aimTog = !aimTog;
       if (e.code === 'KeyZ' && P.alive) P.proneTog = !P.proneTog;
       if (e.code === 'KeyE' && P.alive && BC.Vehicles) BC.Vehicles.useKey();
-      if ((e.code === 'Digit5' || e.code === 'Digit6' || e.code === 'Digit7') && P.alive && BC.Drones) BC.Drones.launch(['recon', 'bomber', 'kamikaze'][+e.code.slice(5) - 5]);
+      if (BC.Drones && BC.Drones.KEYS[e.code] && P.alive) BC.Drones.launch(BC.Drones.KEYS[e.code]);
       if (e.code === 'KeyT' && BC.Drones) BC.Drones.release(true);
       if (e.code === 'KeyL' && P.alive) { G.flashOn = !G.flashOn; if (BC.Audio.cloth) BC.Audio.cloth(0.3); }
       if (e.code === 'KeyV' && P.alive && !(P.faintT > 0) && !P.heal && P.kit && P.kit.band > 0 && (P.bld > 0.01 || P.hp < 100)) { P.kit.band--; P.heal = { type: 'band', t: 0, dur: 2.4 }; BC.Audio.cloth && BC.Audio.cloth(0.8); }
@@ -568,7 +595,7 @@
     });
     window.addEventListener('mouseup', (e) => { if (e.button === 0) mouseL = false; if (e.button === 2) mouseR = false; });
     window.addEventListener('contextmenu', (e) => { if (G.running) e.preventDefault(); });
-    window.addEventListener('wheel', (e) => { if (!G.running || !locked) return; const P = G.player; G.selectWeapon((P.cur + (e.deltaY > 0 ? 1 : -1) + P.w.length) % P.w.length); }, { passive: true });
+    window.addEventListener('wheel', (e) => { if (!G.running || !locked) return; const P = G.player; if (G.drone) { const dd = G.drone; if (dd.type !== 'kamikaze') dd.zoomT = BC.clamp((dd.zoomT || 1) * (e.deltaY < 0 ? 1.25 : 0.8), 1, 6); return; } G.selectWeapon((P.cur + (e.deltaY > 0 ? 1 : -1) + P.w.length) % P.w.length); }, { passive: true });
     document.addEventListener('pointerlockchange', () => {
       locked = document.pointerLockElement === cv; BC.UI.lockChanged(locked);
       if (!locked) { mouseL = mouseR = false; }
@@ -606,7 +633,7 @@
     if (!G.player) return;
     updateCamera(dt || 0.016);
     BC.Optics.render(scene);
-    post.render(scene, camera, vm.length ? vmScene : null, vmCam, { time: G.time, glitch: G.glitch + (G.player.alive ? 0 : 0.15) + (G.drone ? 0.2 : 0) + (G.trans || 0) * 0.9 + Math.min(1.1, (G.blind || 0) * 0.4), damage: G.player.hitFlash * 0.5 + (G.player.hp < 30 ? (30 - G.player.hp) / 80 : 0), dead: Math.max(BC.smooth(0, 1, G.player.fall) * 0.85, (G.trans || 0) * 0.75), lg: G.lg, ck: G.cracks, flash: G.flashScreen * 1.5 + Math.min(1.6, (G.blind || 0) * 0.55) });
+    post.render(scene, camera, vm.length ? vmScene : null, vmCam, { time: G.time, glitch: G.glitch + (G.player.alive ? 0 : 0.15) + (G.drone ? 0.2 + (G.droneNoise || 0) * 1.1 : 0) + (G.trans || 0) * 0.9 + Math.min(1.1, (G.blind || 0) * 0.4), damage: G.player.hitFlash * 0.5 + (G.player.hp < 30 ? (30 - G.player.hp) / 80 : 0), dead: Math.max(BC.smooth(0, 1, G.player.fall) * 0.85, (G.trans || 0) * 0.75), lg: G.lg, ck: G.cracks, flash: G.flashScreen * 1.5 + Math.min(1.6, (G.blind || 0) * 0.55) });
     BC.UI.frame(dt || 0.016);
   };
   function loop(now) {

@@ -42,7 +42,7 @@
     if (killer.isPlayer) BC.UI.msg('+' + a.sp.pts + '  ' + a.sp.n.toUpperCase(), 1.4);
   };
   M.update = function (dt) {
-    if (BC.Vehicles) BC.Vehicles.update(dt); if (BC.Drones) BC.Drones.update(dt);
+    if (BC.Vehicles) BC.Vehicles.update(dt); if (BC.Drones) BC.Drones.update(dt); if (BC.Abil) BC.Abil.update(dt);
     if (G.points) {
       const host = G.net !== 'guest';
       for (let i = 0; i < G.points.length; i++) {

@@ -92,3 +92,22 @@ input[type=range]{padding:0;width:140px}
 #cracks{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:6}
 #spots{position:fixed;inset:0;pointer-events:none;z-index:7}#spots i{position:absolute;width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-top:12px solid #ff3a2a;transform:translate(-50%,-100%);filter:drop-shadow(0 0 3px #000)}#spots b{position:absolute;transform:translate(-50%,2px);font:11px monospace;color:#ff8a7a;text-shadow:0 0 3px #000}
 #dr{position:fixed;left:50%;bottom:6%;transform:translateX(-50%);z-index:8;font:13px monospace;letter-spacing:2px;color:#cfe;text-shadow:0 0 4px #000;text-align:center;pointer-events:none;white-space:pre}
+/* câmera do drone */
+#dcam{position:fixed;inset:0;z-index:6;pointer-events:none;display:none;font:13px monospace;letter-spacing:2px;color:#bfffd0;text-shadow:0 0 4px #000}
+#dcam.on{display:block}
+#dcam .vig{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 50%,rgba(0,0,0,.6) 100%)}
+#dcam.kam .vig{background:radial-gradient(ellipse at center,transparent 38%,rgba(0,0,0,.72) 100%)}
+#dcam .scan{position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.16) 0 1px,transparent 1px 3px)}
+#dcam .nz{position:absolute;inset:0;opacity:0;background:repeating-linear-gradient(90deg,rgba(255,255,255,.10) 0 2px,rgba(0,0,0,.2) 2px 5px),repeating-linear-gradient(0deg,rgba(255,255,255,.12) 0 1px,transparent 1px 4px);mix-blend-mode:screen}
+#dcam .fr{position:absolute;inset:5%;border:1px solid rgba(160,255,190,.22);border-radius:4px}
+#dcam .hor{position:absolute;left:50%;top:50%;width:260px;height:0;border-top:1px solid rgba(160,255,190,.55)}
+#dcam .hor:before,#dcam .hor:after{content:"";position:absolute;top:-1px;width:14px;height:8px;border-left:1px solid rgba(160,255,190,.55)}#dcam .hor:before{left:0}#dcam .hor:after{right:0}
+#dcam .ch{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px;border:1px solid rgba(160,255,190,.65);border-radius:50%}
+#dcam .ch:before{content:"";position:absolute;left:50%;top:-10px;bottom:-10px;border-left:1px solid rgba(160,255,190,.55)}
+#dcam .ch:after{content:"";position:absolute;top:50%;left:-10px;right:-10px;border-top:1px solid rgba(160,255,190,.55)}
+#dcam .imp{position:absolute;width:26px;height:26px;margin:-13px;border:2px solid #ffb02a;border-radius:50%;display:none;box-shadow:0 0 6px #000}
+#dcam .imp:after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;background:#ffb02a;border-radius:50%}
+#dcam .rec{position:absolute;left:7%;top:8%;color:#ff5a4a}
+#dcam .sig{position:absolute;right:7%;top:14%}
+#dcam .hdg{position:absolute;left:50%;top:13%;transform:translateX(-50%);border:1px solid rgba(160,255,190,.4);padding:1px 8px}
+#abil{position:fixed;left:18px;bottom:96px;z-index:8;font:13px monospace;letter-spacing:1px;color:#dfe;text-shadow:0 0 4px #000;pointer-events:none;background:rgba(0,0,0,.35);padding:5px 9px;border-left:3px solid #8f8;display:none}#abil span{color:#fc8}

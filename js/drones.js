@@ -5,9 +5,17 @@
   const TYPES = {
     recon: { n: 'DRONE DE RECONHECIMENTO', hp: 20, v: 10, bat: 130, size: 1 },
     bomber: { n: 'DRONE BOMBARDEIRO', hp: 28, v: 8, bat: 90, size: 1.25, bombs: 3 },
-    kamikaze: { n: 'DRONE KAMIKAZE FPV', hp: 14, v: 26, bat: 55, size: 0.8 }
+    kamikaze: { n: 'DRONE KAMIKAZE FPV', hp: 14, v: 26, bat: 55, size: 0.8 },
+    mini: { n: 'MICRODRONE FURTIVO', hp: 8, v: 7, bat: 210, size: 0.5, silent: true },
+    heavy: { n: 'DRONE BOMBARDEIRO PESADO', hp: 48, v: 6, bat: 110, size: 1.6, bombs: 6, gtype: 'frag' },
+    smoke: { n: 'DRONE DE FUMAÇA', hp: 22, v: 13, bat: 100, size: 1.1, bombs: 4, gtype: 'smoke' },
+    medic: { n: 'DRONE MÉDICO', hp: 24, v: 12, bat: 100, size: 1.1, bombs: 3, kit: 'med' },
+    supply: { n: 'DRONE DE SUPRIMENTOS', hp: 30, v: 10, bat: 100, size: 1.3, bombs: 3, kit: 'ammo' }
   };
+  const KEYS = { Digit5: 'recon', Digit6: 'bomber', Digit7: 'kamikaze', Digit8: 'mini', Digit9: 'heavy', Digit0: 'smoke', KeyU: 'medic', KeyI: 'supply' };
+  const MODEL_OF = { mini: 'recon', heavy: 'bomber', smoke: 'bomber', medic: 'recon', supply: 'bomber' }, TINT = { mini: 0x20262c, heavy: 0x3a4030, smoke: 0x8a8f95, medic: 0xe8e8e8, supply: 0x8a6a2a };
   const D = BC.Drones = { list: [], proto: {}, TYPES };
+  D.KEYS = KEYS;
   const mats = {}; const mat = (c) => mats[c] || (mats[c] = new T.MeshLambertMaterial({ color: c, flatShading: true }));
   const box = (w, h, d, c, x, y, z, p) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), mat(c)); m.position.set(x, y, z); m.castShadow = true; p.add(m); return m; };
   const cyl = (r, h, c, x, y, z, p, seg) => { const m = new T.Mesh(new T.CylinderGeometry(r, r, h, seg || 10), mat(c)); m.position.set(x, y, z); p.add(m); return m; };
@@ -28,8 +36,10 @@
     g.userData.props = props; return g;
   }
   function build(type) {
-    const pr = D.proto[type]; if (!pr) return buildProc(type);
-    const g = pr.make(); return g;
+    const base = MODEL_OF[type] || type, pr = D.proto[base]; if (!pr) return buildProc(base);
+    const g = pr.make(); const sc = TYPES[type].size / TYPES[base].size; if (sc !== 1) g.scale.setScalar(sc);
+    if (TINT[type]) { g.traverse((o) => { if (o.isMesh && o.material && !o.userData.keep && o.material.color && !/rotor|prop|blade/i.test(o.name)) { o.material = o.material.clone(); o.material.color.lerp(new T.Color(TINT[type]), 0.55); } }); const mk = (w, h, dd, c, x, y, z) => box(w, h, dd, c, x, y, z, g); if (type === 'medic') { mk(0.2, 0.018, 0.05, 0xe03030, 0, 0.07, 0); mk(0.05, 0.018, 0.2, 0xe03030, 0, 0.07, 0); mk(0.12, 0.08, 0.12, 0xf2f2f2, 0, -0.1, 0); } if (type === 'supply') mk(0.16, 0.1, 0.14, 0x4b5a3a, 0, -0.1, 0); if (type === 'smoke') { for (const sx of [-1, 1]) cyl(0.03, 0.1, 0x7a8590, sx * 0.07, -0.1, 0, g).rotation.x = Math.PI / 2; } }
+    return g;
   }
 
   // ---------------------------------------------------------- modelos 3D (Poly Pizza, CC BY 3.0) com hélices que giram
@@ -114,12 +124,25 @@
     d.bat -= dt * 100 / t.bat; if (d.bat <= 0) { d.hp = 0; D.kill(d, null, false); return; }
     // ação: bombardeiro solta granada; kamikaze detona; reconhecimento marca
     if (G.input.take()) {
-      if (d.type === 'bomber' && d.bombs > 0) { d.bombs--; BC.Gren.throwG(P, 'frag', new T.Vector3(d.x, d.y - 0.2, d.z), new T.Vector3(d.vx * 0.8, Math.min(0, d.vy), d.vz * 0.8)); BC.Audio.gren && BC.Audio.gren('throw', 0, 0, 0.6); }
+      if (t.gtype && d.bombs > 0) { d.bombs--; BC.Gren.throwG(P, t.gtype, new T.Vector3(d.x, d.y - 0.2, d.z), new T.Vector3(d.vx * 0.8, Math.min(0, d.vy), d.vz * 0.8)); BC.Audio.gren && BC.Audio.gren('throw', 0, 0, 0.6); }
+      else if (t.kit && d.bombs > 0) { d.bombs--; D.drop(d, t.kit); }
       else if (kam) { D.kill(d, P, true); return; }
-      else if (d.type === 'recon') D.scan(d, 120, 9);
+      else if (d.type === 'recon') D.scan(d, 120, 9); else if (d.type === 'mini') D.scan(d, 70, 12);
     }
-    d.scanT = (d.scanT || 0) - dt; if (d.type === 'recon' && d.scanT <= 0) { d.scanT = 0.6; D.scan(d, 75, 5); }
+    d.scanT = (d.scanT || 0) - dt; if ((d.type === 'recon' || d.type === 'mini') && d.scanT <= 0) { d.scanT = 0.6; D.scan(d, d.type === 'mini' ? 45 : 75, 5); }
     if (Math.hypot(d.x - P.x, d.z - P.z) > 400) { d.hp = 0; D.kill(d, null, false); }
+  };
+  // entrega de kit médico ou munição: cai no chão e age em quem estiver perto do ponto de queda (aliados e o jogador)
+  D.drop = function (d, kind) {
+    const w = G.world, P = G.player, gy = w.heightAt(d.x, d.z), fx = G.fx; let n = 0;
+    fx.puff && fx.puff(d.x, gy + 0.3, d.z, kind === 'med' ? 0xd9ecd9 : 0xcfc8a0, 3, 0.8, 0.8, 0.5);
+    for (const e of G.actors) {
+      if (!e.alive || e.team !== d.team || e.isDrone || e.isAnimal || e.isVehicle || Math.hypot(e.x - d.x, e.z - d.z) > 6 || Math.abs(e.y - gy) > 4) continue;
+      if (kind === 'med') { e.hp = Math.min(100, e.hp + 40); if (e.bld) e.bld = 0; if (e.hp !== undefined && e.isPlayer) P.bld = 0; n++; }
+      else if (e.isPlayer && P.w) { for (const wp of P.w) wp.reserve = Math.min(wp.reserve + wp.spec.mag * 2, wp.spec.mag * 8); if (P.gren) for (const k in P.gren) P.gren[k] = Math.min(P.gren[k] + 1, 4); if (P.kit) { P.kit.band = Math.min((P.kit.band || 0) + 1, 4); } n++; }
+      else if (e.w) { for (const wp of e.w) if (wp && wp.reserve !== undefined) wp.reserve += 60; n++; }
+    }
+    BC.Audio.cloth && BC.Audio.cloth(0.5); if (BC.UI && BC.UI.msg) BC.UI.msg(n ? (kind === 'med' ? 'Kit médico entregue: ' : 'Suprimentos entregues: ') + n + ' soldado(s)' : 'Entrega sem ninguém por perto');
   };
   D.scan = function (d, range, secs) {
     const w = G.world; for (const e of G.actors) { if (!e.alive || e.team === d.team || e.team < 0 || e.isAnimal || e.isDrone || e.inVeh) continue; const dist = Math.hypot(e.x - d.x, e.z - d.z); if (dist > range) continue; if (w.los(d.x, d.y, d.z, e.x, e.y + 1.2, e.z)) e.spotT = G.time + secs; }
@@ -150,11 +173,40 @@
     if (Math.hypot(dx, dz, tg.y + 1.2 - d.y) < 2.2) { D.kill(d, d, true); return; }
     d.bat -= dt * 100 / 70; if (d.bat <= 0) D.kill(d, null, false);
   }
+  // ---------------------------------------------------------- câmera do drone: gimbal estabilizado, FPV inclinado, vibração, zoom, sinal
+  D.cam = function (camera, dt) {
+    const d = G.drone, P = G.player, kam = d.type === 'kamikaze', sp = Math.hypot(d.vx, d.vy, d.vz), t = d.t;
+    const c = d.cm || (d.cm = { yaw: d.yaw, pit: d.pitch, roll: 0, vib: 0, fov: 100 }); d.zoom = d.zoom || 1;
+    const ang = (a, b) => { let x = b - a; x = Math.atan2(Math.sin(x), Math.cos(x)); return x; };
+    const kk = kam ? 1 : 1 - Math.exp(-(16 / Math.max(1, d.zoom * 0.6)) * dt);
+    c.yaw += ang(c.yaw, d.yaw) * (kam ? 1 : kk); c.pit += (d.pitch - c.pit) * (kam ? 1 : kk);
+    // inclinação de voo: FPV vira nas curvas; gimbal mantém o horizonte e só balança com o vento
+    const yawRate = (G.cam && G.cam.dyaw) || 0, lat = d.vx * Math.cos(d.yaw) - d.vz * Math.sin(d.yaw);
+    const wantRoll = kam ? BC.clamp(-(lat) * 0.04 + (d.roll || 0) * 0.8, -0.7, 0.7) : (d.roll || 0) * 0.25 + Math.sin(G.time * 0.7) * 0.012;
+    c.roll += (wantRoll - c.roll) * Math.min(1, (kam ? 7 : 4) * dt);
+    // vibração dos motores e rajadas de vento (menor com zoom alto porque o gimbal estabiliza)
+    c.vib = Math.min(1, sp / t.v) * (kam ? 1 : 0.4) + (d.hp < t.hp * 0.5 ? 0.35 : 0) + (d.bat < 12 ? 0.3 : 0);
+    const tm = G.time, vb = c.vib * 0.0035 + 0.0009, wind = Math.sin(tm * 0.9 + d.x * 0.05) * 0.004 + Math.sin(tm * 1.7) * 0.0025;
+    const jx = (Math.sin(tm * 61) + Math.sin(tm * 47 + 1)) * vb + wind, jy = (Math.sin(tm * 53 + 2) + Math.sin(tm * 71)) * vb + wind * 0.6;
+    // sinal: ruído cresce com a distância ao operador e com bateria baixa
+    const dist = Math.hypot(d.x - P.x, d.z - P.z, d.y - P.y), noise = BC.clamp((dist - 90) / 260, 0, 1) * 0.9 + (d.bat < 15 ? (15 - d.bat) / 30 : 0) + (G.world && !G.world.los(d.x, d.y, d.z, P.x, P.y + 1.5, P.z) ? 0.12 : 0);
+    G.droneNoise = BC.clamp(noise, 0, 1); d.sig = 1 - G.droneNoise;
+    const zt = d.zoomT || 1; d.zoom += (zt - d.zoom) * Math.min(1, 8 * dt);
+    const baseFov = kam ? 108 + Math.min(18, sp * 0.55) : d.type === 'mini' ? 92 : 98;
+    const fov = 2 * BC.deg(Math.atan(Math.tan(BC.rad(baseFov) / 2) / d.zoom));
+    camera.fov += (fov - camera.fov) * Math.min(1, 12 * dt); camera.updateProjectionMatrix();
+    // câmera sob a fuselagem (gimbal) ou na frente (FPV)
+    const yw = c.yaw; camera.position.set(d.x - Math.sin(yw) * 0.05, d.y - (kam ? 0 : 0.04), d.z - Math.cos(yw) * 0.05);
+    _e.set(BC.clamp(c.pit + jy, -1.55, 1.55), yw + jx, c.roll + jx * 2, 'YXZ'); camera.quaternion.setFromEuler(_e);
+    // mira de lançamento: onde a carga cairá (balística simples)
+    d.imp = null; if (t.gtype || t.kit) { const gy = G.world.heightAt(d.x, d.z), h = Math.max(0.2, d.y - gy), tf = Math.sqrt(2 * h / 9.8); d.imp = { x: d.x + d.vx * 0.8 * tf, y: gy, z: d.z + d.vz * 0.8 * tf }; }
+  };
+  const _e = new T.Euler();
   D.update = function (dt) {
     for (const d of D.list.slice()) {
       if (!d.alive) continue;
       if (d.ai) aiUpdate(d, dt);
-      d.spin += dt * 60; const m = d.model; m.position.set(d.x, d.y, d.z); m.rotation.set(d.type === 'kamikaze' ? d.pitch * 0.4 : 0.1 * (d.vz > 0 ? 1 : -1) * Math.min(1, Math.hypot(d.vx, d.vz) / 8), d.yaw + (d.ai ? 0 : 0), d.ai ? 0 : d.roll, 'YXZ');
+      d.spin += dt * 60; const m = d.model; m.visible = G.drone !== d; m.position.set(d.x, d.y, d.z); m.rotation.set(d.type === 'kamikaze' ? d.pitch * 0.4 : 0.1 * (d.vz > 0 ? 1 : -1) * Math.min(1, Math.hypot(d.vx, d.vz) / 8), d.yaw + (d.ai ? 0 : 0), d.ai ? 0 : d.roll, 'YXZ');
       if (m.userData.props) m.userData.props.forEach((p, i) => { p.rotation.y = d.spin * 1.6 * (i % 2 ? 1 : -1); });
     }
     // reaparecimento de drones kamikaze inimigos
@@ -168,7 +220,13 @@
     D.hud();
   };
   // marcadores de inimigos vistos pelo reconhecimento + texto do drone
+  D.overlay = function () {
+    if (D._ov) return D._ov; const r = document.createElement('div'); r.id = 'dcam';
+    r.innerHTML = '<div class="vig"></div><div class="scan"></div><div class="nz"></div><div class="fr"></div><div class="hor"></div><div class="ch"></div><div class="imp"></div><div class="rec"></div><div class="sig"></div><div class="hdg"></div>';
+    document.body.appendChild(r); const q = (c) => r.querySelector('.' + c); D._ov = { root: r, noise: q('nz'), hor: q('hor'), ch: q('ch'), imp: q('imp'), rec: q('rec'), sig: q('sig'), hdg: q('hdg') }; return D._ov;
+  };
   D.hud = function () {
+    D._cam = G.camera;
     const sp = document.getElementById('spots'), dr = document.getElementById('dr'), P = G.player; if (!sp || !P) return;
     const cam = G.camera, W = window.innerWidth, H = window.innerHeight; let html = ''; const v = new T.Vector3();
     for (const e of G.actors) {
@@ -176,8 +234,16 @@
       html += '<i style="left:' + ((v.x * 0.5 + 0.5) * W).toFixed(0) + 'px;top:' + ((1 - (v.y * 0.5 + 0.5)) * H).toFixed(0) + 'px"></i><b style="left:' + ((v.x * 0.5 + 0.5) * W).toFixed(0) + 'px;top:' + ((1 - (v.y * 0.5 + 0.5)) * H).toFixed(0) + 'px">' + Math.round(Math.hypot(e.x - cam.position.x, e.z - cam.position.z)) + ' m</b>';
     }
     if (sp._h !== html) { sp.innerHTML = html; sp._h = html; }
-    const d = G.drone;
-    if (d) { dr.classList.remove('hidden'); const alt = Math.round(d.y - G.world.heightAt(d.x, d.z)), spd = Math.round(Math.hypot(d.vx, d.vy, d.vz)); dr.textContent = d.name + '   BAT ' + Math.max(0, Math.round(d.bat)) + '%   ALT ' + alt + ' m   VEL ' + spd + ' m/s\n' + (d.type === 'bomber' ? 'CLIQUE: soltar granada (' + d.bombs + ')   ' : d.type === 'kamikaze' ? 'CLIQUE: detonar   W: acelerar para onde olha   ' : 'CLIQUE: marcar inimigos   ') + 'T: voltar ao corpo'; }
+    const d = G.drone, ov = D.overlay();
+    if (d && d.alive) {
+      ov.root.classList.add('on'); ov.root.classList.toggle('kam', d.type === 'kamikaze'); const noise = G.droneNoise || 0; ov.noise.style.opacity = (noise * 0.9).toFixed(2); ov.rec.style.opacity = Math.sin(G.time * 5) > 0 ? 1 : 0.2;
+      const rr = d.cm ? d.cm.roll : 0; ov.hor.style.transform = 'translate(-50%,-50%) rotate(' + (-rr).toFixed(3) + 'rad) translateY(' + ((d.pitch || 0) * 380).toFixed(0) + 'px)';
+      ov.sig.textContent = 'SINAL ' + '▮'.repeat(Math.round((1 - noise) * 5)) + '▯'.repeat(5 - Math.round((1 - noise) * 5)); ov.rec.textContent = '';
+      const hd = Math.round((((-d.yaw * 180 / Math.PI) % 360) + 360) % 360); ov.hdg.textContent = String(hd).padStart(3, '0') + '° ' + ['N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(hd / 45) % 8];
+      if (d.imp && D._cam) { const v = new T.Vector3(d.imp.x, d.imp.y, d.imp.z).project(D._cam); if (v.z < 1) { ov.imp.style.display = 'block'; ov.imp.style.left = ((v.x * 0.5 + 0.5) * 100) + '%'; ov.imp.style.top = ((1 - (v.y * 0.5 + 0.5)) * 100) + '%'; } else ov.imp.style.display = 'none'; } else ov.imp.style.display = 'none';
+      ov.ch.style.display = d.type === 'kamikaze' ? 'none' : 'block';
+    } else ov.root.classList.remove('on');
+    if (d) { dr.classList.remove('hidden'); const alt = Math.round(d.y - G.world.heightAt(d.x, d.z)), spd = Math.round(Math.hypot(d.vx, d.vy, d.vz)); dr.textContent = d.name + '   BAT ' + Math.max(0, Math.round(d.bat)) + '%   ALT ' + alt + ' m   VEL ' + spd + ' m/s\n' + (d.t.gtype ? 'CLIQUE: soltar ' + (d.t.gtype === 'smoke' ? 'fumaça' : 'granada') + ' (' + d.bombs + ')   ' : d.t.kit ? 'CLIQUE: entregar ' + (d.t.kit === 'med' ? 'kit médico' : 'munição') + ' (' + d.bombs + ')   ' : d.type === 'kamikaze' ? 'CLIQUE: detonar   W: acelerar para onde olha   ' : 'CLIQUE: marcar inimigos   ') + (d.zoom > 1.05 ? 'ZOOM ' + d.zoom.toFixed(1) + 'x   ' : 'RODA: zoom   ') + 'T: voltar ao corpo'; }
     else dr.classList.add('hidden');
   };
 })();

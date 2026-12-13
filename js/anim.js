@@ -66,6 +66,9 @@
     } else keys.push([0.9, 0, 0, 0, 0.3], [1, 0, 0, 0, 0]);
     const k = interp(keys, p);
     out.hx = k[0]; out.hy = k[1]; out.hz = k[2];
+    // arma vira para o corpo durante a troca, tapa no carregador ao encaixar e arma sobe ao engatilhar
+    { const turn = sm((p - 0.06) / 0.14) * (1 - sm((p - 0.78) / 0.12)), seat = Math.sin(BC.clamp((p - 0.7) / 0.1, 0, 1) * Math.PI), rk = empty ? Math.sin(BC.clamp((p - 0.82) / 0.13, 0, 1) * Math.PI) : 0;
+      out.ry += -0.16 * turn; out.rx += -0.08 * turn + 0.05 * seat - 0.06 * rk; out.rz += 0.05 * turn; out.py += -0.025 * turn + 0.018 * seat; out.pz += 0.03 * turn - 0.02 * seat + 0.025 * rk; }
     const cant = k[3], cs = m.G.cantScale || 1; out.rz += 0.5 * cant * cs; out.rx += -0.1 * cant * cs; out.py += 0.17 * cant; out.px -= 0.06 * cant; out.pz += 0.03 * cant;
     if (m.parts.charge) m.parts.charge.position.z = rack * 0.065;
     // carregador antigo cai; novo entra
